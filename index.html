@@ -539,35 +539,22 @@
       let supabaseChannel = null;
       let isCloudConnected = false;
 
-      function setSyncStatus(isCloud) {
+      function setSyncStatus(mode) {
+        const isCloud = mode === 'cloud';
         isCloudConnected = isCloud;
-        const badge = document.getElementById('syncStatusBadge');
-        const dot = document.getElementById('syncStatusDot');
-        const text = document.getElementById('syncStatusText');
-        const popDot = document.getElementById('popoverSyncDot');
-        const popText = document.getElementById('popoverSyncText');
+        const badgeDot = document.getElementById('syncStatusDot');
+        const badgeText = document.getElementById('syncStatusText');
+        const pingDot = document.getElementById('memberPingDot');
+        const solidDot = document.getElementById('memberSolidDot');
+        const popDot = document.getElementById('popoverStatusDot');
+        const popText = document.getElementById('popoverStatusText');
 
-        if (badge && dot && text) {
-          if (isCloud) {
-            badge.className = 'hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/25';
-            dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-            text.textContent = 'Live Cloud';
-          } else {
-            badge.className = 'hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/25';
-            dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
-            text.textContent = 'Local Tabs';
-          }
-        }
-
-        if (popDot && popText) {
-          if (isCloud) {
-            popDot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
-            popText.textContent = 'Supabase Live Cloud Sync Active';
-          } else {
-            popDot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
-            popText.textContent = 'Local Tab Sync Only';
-          }
-        }
+        if (badgeDot) badgeDot.className = `w-2 h-2 rounded-full ${isCloud ? 'bg-emerald-500' : 'bg-amber-500'}`;
+        if (badgeText) badgeText.textContent = isCloud ? 'Live Cloud' : 'Local Tabs';
+        if (pingDot) pingDot.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+        if (solidDot) solidDot.className = 'relative inline-flex rounded-full h-2 w-2 bg-emerald-500';
+        if (popDot) popDot.className = `w-1.5 h-1.5 rounded-full ${isCloud ? 'bg-emerald-500' : 'bg-amber-500'}`;
+        if (popText) popText.textContent = isCloud ? 'Supabase Live Cloud Sync Active' : 'Local Tabs Sync Active (BroadcastChannel)';
       }
 
       const STICKY_COLORS = [
