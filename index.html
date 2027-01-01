@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>CollabBoard — Collaborative Artboard</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -91,6 +91,22 @@
       #rightPanel.desktop-collapsed { display: none !important; }
     }
 
+    /* Guarantee mobile bottom toolbar stays visible above browser chrome */
+    @media (max-width: 767px) {
+      #toolRail {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        z-index: 35;
+      }
+      #canvasContainer {
+        padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+      }
+    }
+
     input[type="range"] {
       -webkit-appearance: none;
       appearance: none;
@@ -132,7 +148,7 @@
     .ico-sm { width: 15px; height: 15px; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; fill: none; stroke: currentColor; flex-shrink: 0; }
   </style>
 </head>
-<body class="h-screen w-screen overflow-hidden flex flex-col">
+<body class="h-[100dvh] w-screen overflow-hidden flex flex-col">
 
   <!-- Top Header Bar -->
   <header class="panel border-b h-14 px-3 flex items-center justify-between gap-2 shrink-0 z-30">
@@ -235,10 +251,10 @@
   </header>
 
   <!-- Main Workspace -->
-  <div class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+  <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden relative">
 
-    <!-- Left Tool Rail (Desktop) / Bottom Bar (Mobile) -->
-    <aside class="order-2 md:order-1 panel border-t md:border-t-0 md:border-r h-14 md:h-auto md:w-14 shrink-0 flex flex-row md:flex-col items-center px-2 md:px-0 md:py-2.5 gap-1 overflow-x-auto md:overflow-y-auto z-20">
+    <!-- Left Tool Rail (Desktop) / Fixed Bottom Bar (Mobile) -->
+    <aside id="toolRail" class="order-2 md:order-1 panel border-t md:border-t-0 md:border-r md:h-auto md:w-14 flex-none shrink-0 flex flex-row md:flex-col items-center px-2 md:px-0 md:py-2.5 gap-1 overflow-x-auto md:overflow-y-auto z-30">
       <button data-tool="select" title="Select & Move (V)" class="tool-btn active w-9 h-9 rounded-lg flex items-center justify-center shrink-0">
         <svg class="ico" viewBox="0 0 24 24"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
       </button>
@@ -290,7 +306,7 @@
     <input id="fileInput" type="file" accept="image/*,*/*" class="hidden" />
 
     <!-- Canvas Viewport -->
-    <main id="canvasContainer" class="order-1 md:order-2 flex-1 relative overflow-hidden" style="background-color: var(--bg-canvas);">
+    <main id="canvasContainer" class="order-1 md:order-2 flex-1 min-h-0 relative overflow-hidden" style="background-color: var(--bg-canvas);">
       <canvas id="boardCanvas" class="block w-full h-full touch-none cursor-crosshair"></canvas>
 
       <!-- Floating Undo/Redo Pill on Mobile -->
@@ -519,7 +535,6 @@
       let supabaseChannel = null;
       let isCloudConnected = false;
 
-      // Sync Status Badge helper (Member dot stays green in both modes)
       function setSyncStatus(isCloud) {
         isCloudConnected = isCloud;
         const badge = document.getElementById('syncStatusBadge');
@@ -537,7 +552,6 @@
         }
       }
 
-      // --- Sticky Note Palette ---
       const STICKY_COLORS = [
         { name: 'Yellow', bg: '#fef08a', border: '#eab308' },
         { name: 'Pink',   bg: '#fbcfe8', border: '#ec4899' },
@@ -548,7 +562,6 @@
       ];
       let activeStickyColor = STICKY_COLORS[0];
 
-      // --- Board State & History ---
       const STORAGE_KEY = `cb_state_${roomId}`;
       let objects = [];
       let history = [];
@@ -597,7 +610,6 @@
         if (saved) objects = JSON.parse(saved);
       } catch (e) {}
 
-      // --- Reliable Before-Action Undo/Redo ---
       function updateUndoRedoUI() {
         const canUndo = history.length > 0;
         const canRedo = redoStack.length > 0;
@@ -644,7 +656,6 @@
         render();
       }
 
-      // --- Canvas Sizing & Coords ---
       function resizeCanvas() {
         const rect = container.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
@@ -669,7 +680,6 @@
         return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       }
 
-      // --- Tree Diagram Layout ---
       function layoutTree(treeId) {
         const nodes = objects.filter(o => o.type === 'treeNode' && o.treeId === treeId);
         if (!nodes.length) return;
@@ -720,7 +730,6 @@
         render();
       }
 
-      // --- Rendering ---
       function drawGrid(width, height) {
         if (gridStyle === 'none') return;
         const step = 28 * zoom;
@@ -936,7 +945,6 @@
         selectionBar.style.left = `${Math.max(8, b.x * zoom + panX)}px`;
       }
 
-      // Build Sticky Palettes
       const stickyPaletteEl = document.getElementById('stickyPalette');
       STICKY_COLORS.forEach((c, idx) => {
         const b1 = document.createElement('button');
@@ -963,7 +971,6 @@
         selectionStickyColors.appendChild(b2);
       });
 
-      // --- Inline Text Editor ---
       function openEditor(x, y, width, height, initialText, onCommit) {
         inlineEditor.value = initialText || '';
         inlineEditor.style.left = `${Math.max(8, x * zoom + panX)}px`;
@@ -986,7 +993,6 @@
         inlineEditor.onblur = () => finish(true);
       }
 
-      // --- Pointer & Multi-Touch Pinch-to-Zoom ---
       let lastCursorBroadcast = 0;
       canvas.addEventListener('pointerdown', (e) => {
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1074,7 +1080,6 @@
           eraserCursor.classList.add('hidden');
         }
 
-        // Throttled cursor broadcast (local + Supabase cloud)
         const now = Date.now();
         if (now - lastCursorBroadcast > 45) {
           lastCursorBroadcast = now;
@@ -1145,7 +1150,6 @@
         }
       });
 
-      // --- File & Image Upload ---
       function handleFileUpload(file) {
         if (!file) return;
         const reader = new FileReader();
@@ -1169,7 +1173,6 @@
       container.addEventListener('dragover', (e) => e.preventDefault());
       container.addEventListener('drop', (e) => { e.preventDefault(); handleFileUpload(e.dataTransfer.files[0]); });
 
-      // --- Tool & Inspector Controls ---
       function setTool(next) {
         tool = next;
         document.querySelectorAll('[data-tool]').forEach(btn => btn.classList.toggle('active', btn.dataset.tool === next));
@@ -1273,7 +1276,6 @@
         render();
       });
 
-      // Desktop & Mobile Sidebar Toggle
       function toggleInspector() {
         const isDesktop = window.innerWidth >= 768;
         if (isDesktop) {
@@ -1323,7 +1325,6 @@
         if (e.key.toLowerCase() === 'c') setTool('tree');
       });
 
-      // --- Members & FIXED Debounced Name Input ---
       const membersPopover = document.getElementById('membersPopover');
       function updateMembersUI() {
         const now = Date.now();
@@ -1349,7 +1350,6 @@
       });
       document.getElementById('btnCloseMembers').addEventListener('click', () => membersPopover.classList.add('hidden'));
 
-      // DEBOUNCED DISPLAY NAME SYNC (Fixes Live Cloud -> Local Tabs drop)
       let nameSyncTimer = null;
       document.getElementById('myNameInput').addEventListener('input', (e) => {
         const raw = e.target.value.trim();
@@ -1380,7 +1380,6 @@
         }, 400);
       });
 
-      // --- Invite Modal ---
       const inviteModal = document.getElementById('inviteModal');
       function openInvite() {
         document.getElementById('inviteLinkInput').value = window.location.href;
@@ -1403,7 +1402,6 @@
         window.location.href = url.toString();
       });
 
-      // --- Remote Cursors ---
       function renderRemoteCursors() {
         const layer = document.getElementById('cursorsLayer');
         layer.innerHTML = '';
@@ -1418,7 +1416,6 @@
         });
       }
 
-      // --- Local BroadcastChannel Fallback ---
       if (channel) {
         channel.onmessage = (e) => {
           const msg = e.data;
@@ -1435,7 +1432,6 @@
         }, 2500);
       }
 
-      // --- Supabase Realtime Init ---
       if (isSupabaseConfigured) {
         try {
           supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
