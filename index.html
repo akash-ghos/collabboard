@@ -1857,13 +1857,41 @@
         updateMembersUI();
       });
       document.getElementById('btnCloseMembers').addEventListener('click', () => membersPopover.classList.add('hidden'));
-      document.getElementById('myNameInput').addEventListener('input', (e) => {
-        myName = e.target.value.trim() || `User-${myId.slice(2, 6).toUpperCase()}`;
-        localStorage.setItem('cb_username', myName);
-        if (members.has(myId)) members.get(myId).name = myName;
-        updateMembersUI();
-        trackPresenceName();
-      });
+     let nameSyncTimer = null;
+
+document.getElementById('myNameInput').addEventListener('input', (e) => {
+  const raw = e.target.value.trim();
+  myName = raw || `User-${myId.slice(2, 6).toUpperCase()}`;
+  localStorage.setItem('cb_username', myName);
+
+  // Update local UI immediately so typing feels instant
+  const me = members.get(myId);
+  if (me) me.name = myName;
+  updateMembersUI();
+
+  // Debounce network presence updates (400ms after typing stops)
+  clearTimeout(nameSyncTimer);
+  nameSyncTimer = setTimeout(async () => {
+    // 1. Update Supabase Presence safely without dropping Live Cloud status
+    if (supabaseChannel && supabaseChannel.state === 'joined') {
+      try {
+        await supabaseChannel.track({
+          id: myId,
+          name: myName,
+          color: myColor,
+          online_at: new Date().toISOString()
+        });
+      } catch (err) {
+        console.warn('Presence name update skipped:', err);
+      }
+    }
+
+    // 2. Keep BroadcastChannel in sync for same-browser tabs
+    if (channel) {
+      channel.postMessage({ type: 'presence', id: myId, name: myName, color: myColor });
+    }
+  }, 400);
+});
 
       const inviteModal = document.getElementById('inviteModal');
       function openInvite() {
